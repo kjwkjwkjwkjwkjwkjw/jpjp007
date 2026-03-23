@@ -1,0 +1,85 @@
+# UIS 대학입학 관리 시스템
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# 처음 설치:
+#   docker-compose up -d --build
+#   docker-compose exec api python3 scripts/create_admin.py
+#
+# 이후 실행:
+#   docker-compose up -d
+#
+# 접속: http://localhost:8000/docs (API)
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+services:
+
+  # ── FastAPI 백엔드
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: uis-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://uis_user:uis_password@postgres:5432/uis_db"
+      REDIS_URL: "redis://redis:6379/0"
+      ENVIRONMENT: "development"
+      PYTHONPATH: "/app"
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./app:/app/app
+    command: >
+      sh -c "
+        echo '⏳ DB 마이그레이션 실행 중...' &&
+        alembic upgrade head &&
+        echo '✅ 마이그레이션 완료' &&
+        uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      "
+
+  # ── PostgreSQL 16
+  postgres:
+    image: postgres:16-alpine
+    container_name: uis-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: uis_user
+      POSTGRES_PASSWORD: uis_password
+      POSTGRES_DB: uis_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/01_init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uis_user -d uis_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    command: ["postgres", "-c", "log_timezone=Asia/Seoul"]
+
+  # ── Redis 7
+  redis:
+    image: redis:7-alpine
+    container_name: uis-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:

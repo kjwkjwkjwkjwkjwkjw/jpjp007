@@ -1,0 +1,44 @@
+# 의존성
+node_modules/
+.pnp
+.pnp.js
+
+# 빌드 결과물
+dist/
+build/
+*.local
+
+# 환경 변수 (보안)
+.env
+.env.local
+.env.production
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 로그
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Docker 볼륨 (로컬 DB)
+postgres_data/
+redis_data/
+
+# 업로드/임시 파일
+uploads/
+tmp/
